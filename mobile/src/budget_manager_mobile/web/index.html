@@ -2111,7 +2111,7 @@ function renderAddHistory() {
   if (all.length === 0) { h.innerHTML = '<div style="font-size:12px;color:var(--ts);text-align:center;padding:8px">' + t('no_history') + '</div>'; return; }
   h.innerHTML = all.slice(0,8).map((item, i) => `
     <div class="recent-item">
-      <div class="recent-dot" style="background:${item.type==='inc'?'var(--inc)':safeColor(item.color,'#636E72')}"></div>
+      <div class="recent-dot" style="background:${item.type==='inc'?'var(--inc)':safeColor(item.color,'var(--ts)')}"></div>
       <span class="recent-name">${esc(item.type==='inc'?tin(item.name):tc(item.category||item.name))}</span>
       <span class="recent-amt ${item.type==='inc'?'inc':'exp'}">${item.type==='inc'?'+':'-'}${cs()}${item.amount.toFixed(2)}</span>
       <span class="recent-date">${esc((item.date||'').slice(-5))}</span>
