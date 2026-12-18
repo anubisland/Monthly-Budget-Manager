@@ -168,6 +168,23 @@ jobs:
             fi
           fi
 
+          # Google Play requires new apps to target API 36; Briefcase's template
+          # pins an older SDK. Raise compile/target SDK (never lower), and fail
+          # loudly if the template stops using these keys.
+          python3 - "$GRADLE_APP" <<'PY'
+          import re, sys
+          p = sys.argv[1]; s = open(p).read()
+          for key in ("compileSdk", "targetSdk"):
+              pat = re.compile(r"\b(" + key + r"(?:Version)?)\s*=?\s*(\d+)")
+              m = pat.search(s)
+              if not m:
+                  sys.exit(f"::error::{key} not found in {p}")
+              if int(m.group(2)) < 36:
+                  s = pat.sub(lambda mm: f"{mm.group(1)} 36", s)
+          open(p, "w").write(s)
+          print("compile/target SDK:", re.findall(r"(?:compile|target)Sdk\w*\s*=?\s*\d+", s))
+          PY
+
           # Build/package
           briefcase build android -v
           briefcase package android -v
