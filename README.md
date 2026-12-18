@@ -210,6 +210,19 @@ npm test        # runs with coverage; the floor is in jest.config.js
 It is published to GitHub Pages by `web-build.yml` on every push to `main`
 that touches `web/**`.
 
+### Cloud sync (Firebase)
+
+The optional sign-in and sync in `mobile/src/budget_manager_mobile/web/sync.js`
+uses email/password Firebase Authentication and Firestore in the Firebase
+project `apps-elwz`. `firestore.rules` gives each signed-in user read/write on
+`budgets/{uid}` only. Check rule changes against the emulator with
+`firebase emulators:exec "node scripts/rules_emu_check.mjs" --only auth,firestore`.
+
+> **Accounts were not migrated.** Sync moved from the old project
+> `budget-manager-31025` to `apps-elwz` in December 2026. Accounts and synced
+> data in the old project were not copied, so existing users must sign up again.
+> Budgets stored on the device are unaffected and upload after the new sign-in.
+
 ---
 
 ## CI/CD Pipelines

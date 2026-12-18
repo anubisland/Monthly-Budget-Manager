@@ -12,8 +12,11 @@
  * read, not even deleting their own.
  */
 
-const AUTH = "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1";
-const FS = "http://127.0.0.1:8080/v1/projects/budget-manager-31025/databases/(default)/documents";
+// emulators:exec exports the hosts it started; the defaults match firebase.json.
+const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || "127.0.0.1:9099";
+const FS_HOST = process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080";
+const AUTH = `http://${AUTH_HOST}/identitytoolkit.googleapis.com/v1`;
+const FS = `http://${FS_HOST}/v1/projects/apps-elwz/databases/(default)/documents`;
 
 async function signUp() {
   const r = await fetch(`${AUTH}/accounts:signUp?key=test-key`, {
