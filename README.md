@@ -7,6 +7,8 @@
 
 A cross-platform personal finance tool for tracking monthly income and expenses with category breakdowns, charts, and export options.
 
+**Live web app:** https://budget.elwazir.org/
+
 Available as:
 - **CLI** — pure stdlib, zero external deps, scriptable and automation-friendly
 - **Desktop GUI** — customtkinter app with charts, envelope budgets and recurring templates

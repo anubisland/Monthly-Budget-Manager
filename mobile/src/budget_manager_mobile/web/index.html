@@ -2,7 +2,14 @@
 <html dir="ltr" lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="description" content="Monthly budget manager: track income and expenses, set category budgets and goals, and compare months.">
+<meta name="theme-color" content="#1E88E5">
+<meta property="og:title" content="Budget Manager">
+<meta property="og:description" content="Track income and expenses, set category budgets and goals, and compare months.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://budget.elwazir.org/">
+<meta property="og:image" content="https://budget.elwazir.org/icon.png">
 <title>Budget Manager</title>
 <link rel="icon" type="image/png" href="icon.png">
 <!-- Cairo for the app name in the header. If the device is offline the link
@@ -713,6 +720,11 @@ function cs() { return CURRENCIES[state.currency] || '$'; }
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g,
     c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+// Category colours come from saved or imported data too, and land inside a
+// style="" attribute, so only a plain hex colour is let through.
+function safeColor(c, fallback) {
+  return /^#[0-9a-fA-F]{3,8}$/.test(String(c)) ? c : fallback;
 }
 function fmt(v) { return cs() + Number(v).toLocaleString(); }
 function renderCurrencyOptions() {
@@ -2080,7 +2092,7 @@ function renderRecent() {
     let isInc = item.type === 'inc';
     r.innerHTML += `
       <div class="recent-item">
-        <div class="recent-dot" style="background:${isInc?'var(--inc)':item.color}"></div>
+        <div class="recent-dot" style="background:${isInc?'var(--inc)':safeColor(item.color,'#636E72')}"></div>
         <span class="recent-name">${esc(isInc?tin(item.name):tc(item.category||item.name))}</span>
         <span class="recent-amt ${isInc?'inc':'exp'}">${isInc?'+':'-'}${cs()}${item.amount.toFixed(2)}</span>
         <span class="recent-date">${esc((item.date||'').slice(-5))}</span>
@@ -2099,7 +2111,7 @@ function renderAddHistory() {
   if (all.length === 0) { h.innerHTML = '<div style="font-size:12px;color:var(--ts);text-align:center;padding:8px">' + t('no_history') + '</div>'; return; }
   h.innerHTML = all.slice(0,8).map((item, i) => `
     <div class="recent-item">
-      <div class="recent-dot" style="background:${item.type==='inc'?'var(--inc)':item.color}"></div>
+      <div class="recent-dot" style="background:${item.type==='inc'?'var(--inc)':safeColor(item.color,'#636E72')}"></div>
       <span class="recent-name">${esc(item.type==='inc'?tin(item.name):tc(item.category||item.name))}</span>
       <span class="recent-amt ${item.type==='inc'?'inc':'exp'}">${item.type==='inc'?'+':'-'}${cs()}${item.amount.toFixed(2)}</span>
       <span class="recent-date">${esc((item.date||'').slice(-5))}</span>
@@ -2161,7 +2173,7 @@ function renderBudgetDetail() {
     d.innerHTML += `
       <div class="budget-item">
         <span class="budget-cat">${esc(tc(cat))}</span>
-        <div class="budget-bar-wrap"><div class="budget-bar" style="width:${pct}%;background:${data.color||'#636E72'}"></div></div>
+        <div class="budget-bar-wrap"><div class="budget-bar" style="width:${pct}%;background:${safeColor(data.color,'#636E72')}"></div></div>
         <span class="budget-amt">${cs()}${data.amount.toFixed(0)}</span>
       </div>`;
   });
@@ -2238,7 +2250,7 @@ function renderDonut() {
     ctx.beginPath(); ctx.arc(s/2, s/2, r, start + gap, start + slice - gap);
     ctx.arc(s/2, s/2, r - w, start + slice - gap, start + gap, true);
     ctx.closePath();
-    ctx.fillStyle = data.color || '#636E72';
+    ctx.fillStyle = safeColor(data.color, '#636E72');
     ctx.fill();
     start += slice;
   });
@@ -2253,7 +2265,7 @@ function renderDonut() {
   let leg = document.getElementById('donut-legend');
   leg.innerHTML = cats.sort((a,b) => b[1].amount - a[1].amount).map(([cat, data]) => `
     <div style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:12px">
-      <span style="width:12px;height:12px;border-radius:3px;background:${data.color};flex-shrink:0"></span>
+      <span style="width:12px;height:12px;border-radius:3px;background:${safeColor(data.color,'#636E72')};flex-shrink:0"></span>
       <span style="flex:1">${esc(tc(cat))}</span>
       <span style="font-weight:600">${cs()}${data.amount.toFixed(0)}</span>
       <span style="color:var(--ts);min-width:36px;text-align:right">${(data.amount/total*100).toFixed(0)}%</span>
