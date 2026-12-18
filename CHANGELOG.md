@@ -10,6 +10,11 @@ Add a new dated section under `[Unreleased]` whenever user-visible code changes;
 the release-hygiene gate (ANU-682) blocks releases that omit a CHANGELOG entry.
 
 ## [Unreleased]
+
+### Changed
+
+- Cloud sync now uses the Firebase project `apps-elwz`. Accounts and synced data in the old project are not migrated: sign up again to keep syncing. Budgets on the device are kept.
+
 ## [v2026.12.16] - 2026-12-17
 
 ## [v2026.12.14] - 2026-12-15

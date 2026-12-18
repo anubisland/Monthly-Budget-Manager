@@ -26,12 +26,12 @@ import {
 const LOGIC = window.__bmSyncLogic; // hashOf, decide, friendlyAuthError
 
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyAhQJckeshPLMWva3crKA0iQKe3U9amMgE",
-  authDomain: "budget-manager-31025.firebaseapp.com",
-  projectId: "budget-manager-31025",
-  storageBucket: "budget-manager-31025.firebasestorage.app",
-  messagingSenderId: "895949815098",
-  appId: "1:895949815098:web:88ec953159aeee9cb9a403"
+  apiKey: "AIzaSyAFCUM4_OOoBMPM3jmB1xLXUAomyw1pP0E",
+  authDomain: "apps-elwz.firebaseapp.com",
+  projectId: "apps-elwz",
+  storageBucket: "apps-elwz.firebasestorage.app",
+  messagingSenderId: "733268172360",
+  appId: "1:733268172360:web:09a6488f45f730a41e427d"
 };
 
 const MAX_DOC_BYTES = 900000; // margin under Firestore's 1 MiB document limit

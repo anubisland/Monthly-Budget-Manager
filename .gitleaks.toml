@@ -23,4 +23,4 @@ useDefault = true
 
 [allowlist]
 description = "Public Firebase web client apiKey (identifier, not a secret)"
-regexes = [ '''AIzaSyAhQJckeshPLMWva3crKA0iQKe3U9amMgE''' ]
+regexes = [ '''AIzaSyAFCUM4_OOoBMPM3jmB1xLXUAomyw1pP0E''' ]
