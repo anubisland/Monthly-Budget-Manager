@@ -35,18 +35,37 @@ async function idt(op, body) {
 async function signUp(tag) {
   const email = `probe-${tag}-${Date.now()}@example.invalid`;
   const r = await idt("signUp", { email, password: PASSWORD, returnSecureToken: true });
-  if (!r.ok) { console.error("FAIL signUp", r.status, (await r.text()).slice(0, 200)); process.exit(1); }
-  return { email, ...(await r.json()) };
+  if (!r.ok) throw new Error(`signUp ${r.status} ${(await r.text()).slice(0, 200)}`);
+  const j = await r.json();
+  created.push(j.idToken); // registered before anything else can fail
+  return { email, ...j };
 }
 
+// Every account the probe creates, deleted in main()'s finally even when a
+// step throws, so a failing run does not leave real users in the project.
+const created = [];
+
 async function main() {
+  try { await probe(); }
+  catch (e) { failed = true; console.error("ERR", e.message); }
+  finally {
+    for (const t of created) {
+      const r = await idt("delete", { idToken: t });
+      check(r.ok, "throwaway user deleted", r.status);
+    }
+  }
+  console.log(failed ? "probe FAILED" : "probe complete");
+  if (failed) process.exit(1);
+}
+
+async function probe() {
   // 1. Sign up a throwaway account (proves the provider is enabled live),
   //    then sign in with the same password (proves the credential round-trips).
-  const created = await signUp("a");
-  console.log("PASS signUp live  uid=" + created.localId);
-  let r = await idt("signInWithPassword", { email: created.email, password: PASSWORD, returnSecureToken: true });
+  const first = await signUp("a");
+  console.log("PASS signUp live  uid=" + first.localId);
+  let r = await idt("signInWithPassword", { email: first.email, password: PASSWORD, returnSecureToken: true });
   check(r.ok, "signIn live", r.status);
-  if (!r.ok) process.exit(1);
+  if (!r.ok) return;
   const u = await r.json();
 
   // 2. Owner writes + reads their own document on LIVE Firestore.
@@ -70,15 +89,7 @@ async function main() {
   r = await fetch(DOC(u.localId), { method: "PATCH", headers: OH, body });
   check(r.status === 403, "cross-user write denied on live", r.status);
 
-  // 5. Clean up: delete both throwaway users so the project stays clean.
-  for (const t of [u.idToken, other.idToken]) {
-    r = await idt("delete", { idToken: t });
-    check(r.ok, "throwaway user deleted", r.status);
-  }
-
   // Note: the budgets/<uid> document is left (owner rule forbids this script
   // deleting it without the rules' delete path, and it is a stray uid).
-  console.log(failed ? "probe FAILED" : "probe complete");
-  if (failed) process.exit(1);
 }
-main().catch((e) => { console.error("ERR", e.message); process.exit(1); });
+main();
