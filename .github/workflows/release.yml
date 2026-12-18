@@ -218,10 +218,18 @@ jobs:
                     -keypass:env ANDROID_KEY_PASSWORD \
                     -sigalg SHA256withRSA -digestalg SHA-256 \
                     "$AAB" "$ANDROID_KEY_ALIAS"
-          # Not -strict: it exits 4 for any self-signed cert, which every upload
-          # key is. Trust comes from the pin check below instead.
-          jarsigner -verify "$AAB" | grep -q '^jar verified' \
-            || { echo "::error::jarsigner could not verify $AAB"; exit 1; }
+          # -strict exits 4 when the chain is not validated, which is expected for
+          # a self-signed upload key; any other non-zero code is a real failure.
+          # The pin check below establishes which key signed it.
+          rc=0
+          verify_out="$(jarsigner -verify -strict -verbose "$AAB" 2>&1)" || rc=$?
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 4 ]; then
+            echo "::error::jarsigner -verify -strict failed (exit $rc) for $AAB"; exit 1
+          fi
+          if ! grep -q '^jar verified' <<<"$verify_out" \
+             || grep -qiE 'unsigned entr|signer errors' <<<"$verify_out"; then
+            echo "::error::$AAB has unsigned entries or signer errors"; exit 1
+          fi
           want="$(tr -d '[:space:]' < mobile/upload-cert.sha256 | tr '[:lower:]' '[:upper:]')"
           [ "${#want}" -eq 95 ] || { echo "::error::Bad pin in mobile/upload-cert.sha256"; exit 1; }
           # Exactly one signer: a template that pre-signed the AAB would leave two.
