@@ -1,7 +1,8 @@
 # Budget Manager gitleaks configuration.
 #
 # Extends the built-in default ruleset unchanged - nothing is weakened - and
-# allowlists exactly one known value: the Firebase WEB client apiKey.
+# allowlists exactly two known values: the Firebase WEB client apiKeys of the
+# current project and of the old one still present in history.
 #
 # A Firebase web apiKey is a public identifier, not a credential: it ships
 # inside every client bundle by design, and it cannot authorize anything on
@@ -23,4 +24,9 @@ useDefault = true
 
 [allowlist]
 description = "Public Firebase web client apiKey (identifier, not a secret)"
-regexes = [ '''AIzaSyAFCUM4_OOoBMPM3jmB1xLXUAomyw1pP0E''' ]
+# The first key belongs to the old project budget-manager-31025 and survives
+# only in git history (gitleaks scans every commit); the second is apps-elwz's.
+regexes = [
+  '''AIzaSyAhQJckeshPLMWva3crKA0iQKe3U9amMgE''',
+  '''AIzaSyAFCUM4_OOoBMPM3jmB1xLXUAomyw1pP0E''',
+]
