@@ -116,7 +116,11 @@ jobs:
 
   ios:
     name: iOS Archive
-    runs-on: macos-14
+    # macos-26, not macos-14: macos-14 is itself deprecated (retires
+    # 2026-11-02, with brownout windows in October) and its image caps at
+    # Xcode 16.2, so the iOS 26 SDK preflight below could never pass on it.
+    # macos-26 ships Xcode 26.6 by default, which App Store Connect requires.
+    runs-on: macos-26
     timeout-minutes: 60
     defaults:
       run:
@@ -161,8 +165,14 @@ jobs:
           echo "::group::xcodebuild -version"
           xcodebuild -version
           echo "::endgroup::"
+          # Captured once rather than piped into `grep -q`: under `set -o
+          # pipefail` grep exits at the first match and can leave xcodebuild
+          # killed by SIGPIPE (141). The pipeline status becomes 141, `!`
+          # inverts it, and we would report the SDK missing on a runner that
+          # has it -- a false negative in the one authoritative check.
+          SDKS="$(xcodebuild -showsdks)"
           echo "::group::xcodebuild -showsdks"
-          xcodebuild -showsdks
+          printf '%s\n' "$SDKS"
           echo "::endgroup::"
 
           XCODE_MAJOR=$(xcodebuild -version | awk '/^Xcode/ { split($2, v, "."); print v[1]; exit }')
@@ -174,7 +184,7 @@ jobs:
             echo "::error::Xcode ${XCODE_MAJOR} detected; App Store submission requires Xcode 26+. Upgrade the runner image (current: ${ImageOS:-unknown})."
             exit 1
           fi
-          if ! xcodebuild -showsdks | grep -qE '^[[:space:]]*iOS[[:space:]]+26\.|iphoneos26\.'; then
+          if ! printf '%s\n' "$SDKS" | grep -qE '^[[:space:]]*iOS[[:space:]]+26\.|iphoneos26\.'; then
             echo "::error::iphoneos26.* SDK not present on this runner. App Store submission requires the iOS 26 SDK."
             exit 1
           fi
@@ -337,7 +347,11 @@ jobs:
 
   macos:
     name: macOS App
-    runs-on: macos-14
+    # macos-26, not macos-14: macos-14 is itself deprecated (retires
+    # 2026-11-02, with brownout windows in October) and its image caps at
+    # Xcode 16.2, so the iOS 26 SDK preflight below could never pass on it.
+    # macos-26 ships Xcode 26.6 by default, which App Store Connect requires.
+    runs-on: macos-26
     timeout-minutes: 60
     defaults:
       run:
