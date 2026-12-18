@@ -290,7 +290,12 @@ jobs:
   build-rn-ios:
     name: RN iOS
     needs: prepare
-    runs-on: macos-13
+    # macos-13 is retired: jobs using that label are never assigned a runner,
+    # sit in the queue for 24h and are then cancelled. macos-14 is retired too
+    # (2026-11-02), so macos-15 is the current supported image. These jobs only
+    # archive with `|| true` and never upload to App Store Connect, so they do
+    # not need the iOS 26 SDK that macos-26 would bring.
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -423,7 +428,12 @@ jobs:
   build-rn-macos:
     name: RN macOS
     needs: prepare
-    runs-on: macos-13
+    # macos-13 is retired: jobs using that label are never assigned a runner,
+    # sit in the queue for 24h and are then cancelled. macos-14 is retired too
+    # (2026-11-02), so macos-15 is the current supported image. These jobs only
+    # archive with `|| true` and never upload to App Store Connect, so they do
+    # not need the iOS 26 SDK that macos-26 would bring.
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
