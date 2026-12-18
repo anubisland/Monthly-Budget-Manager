@@ -21,7 +21,8 @@ const DOC = (uid) => `${BASE}/projects/${PROJECT}/databases/(default)/documents/
 
 const ORIGIN = "https://budget.elwazir.org/";
 const JSON_H = { "Content-Type": "application/json", Referer: ORIGIN };
-const PASSWORD = "probe-secret-123";
+// Fresh per run, so no fixed password for a live project sits in the repo.
+const PASSWORD = "probe-" + crypto.randomUUID();
 let failed = false;
 const check = (ok, label, status) => {
   if (!ok) failed = true;
@@ -49,9 +50,12 @@ async function main() {
   try { await probe(); }
   catch (e) { failed = true; console.error("ERR", e.message); }
   finally {
+    // One failed deletion must not stop the others.
     for (const t of created) {
-      const r = await idt("delete", { idToken: t });
-      check(r.ok, "throwaway user deleted", r.status);
+      try {
+        const r = await idt("delete", { idToken: t });
+        check(r.ok, "throwaway user deleted", r.status);
+      } catch (e) { failed = true; console.error("FAIL throwaway user delete", e.message); }
     }
   }
   console.log(failed ? "probe FAILED" : "probe complete");
@@ -92,4 +96,4 @@ async function probe() {
   // Note: the budgets/<uid> document is left (owner rule forbids this script
   // deleting it without the rules' delete path, and it is a stray uid).
 }
-main();
+main().catch((e) => { console.error("ERR", e.message); process.exit(1); });
