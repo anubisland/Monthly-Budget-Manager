@@ -256,3 +256,9 @@ Bug reports and feature requests are welcome via [GitHub Issues](https://github.
 ## License
 
 MIT — see [`mobile/LICENSE`](mobile/LICENSE).
+
+## Hosting
+
+The web UI is self-hosted at https://budget.elwazir.org (static files, root path).
+Deploy with `scripts/deploy_elwazir.sh`; it ships the same files the GitHub Pages
+workflow packages from `mobile/src/budget_manager_mobile/web/`.
