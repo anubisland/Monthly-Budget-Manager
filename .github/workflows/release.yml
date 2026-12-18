@@ -10,6 +10,11 @@ on:
         description: 'Reason for manual release'
         required: false
         default: 'Manual release trigger'
+      build_only:
+        description: 'Only build and verify the signed Android AAB; no desktop builds, no GitHub release'
+        required: false
+        default: false
+        type: boolean
 
 # A superseded run of the same tag is output nobody reads.
 concurrency:
@@ -22,6 +27,7 @@ permissions:
 jobs:
   build:
     name: build (${{ matrix.os }})
+    if: ${{ !inputs.build_only }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -124,10 +130,12 @@ jobs:
     name: build mobile (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     needs: build
+    # build is skipped on purpose in build_only mode; otherwise it must pass.
+    if: ${{ !cancelled() && (inputs.build_only || needs.build.result == 'success') }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(inputs.build_only && '["ubuntu-latest"]' || '["ubuntu-latest","macos-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -172,6 +180,83 @@ jobs:
             echo "::error::the Android build produced no APK"
             exit 1
           fi
+          # Briefcase has no Android signing option: `package android` emits an
+          # unsigned AAB, which the next step signs with the upload key.
+          mapfile -t aabs < <(find dist -maxdepth 1 -type f -name '*.aab')
+          if [ "${#aabs[@]}" -ne 1 ]; then
+            echo "::error::expected exactly one AAB in mobile/dist, found ${#aabs[@]}"
+            exit 1
+          fi
+          cp -v "${aabs[0]}" ../artifacts/BudgetManager-android.aab
+      # Secrets travel as `env:` and are never interpolated into a `run:` line.
+      # The keystore lives in $RUNNER_TEMP only for this step.
+      - name: Sign AAB with upload key and verify against pinned cert
+        if: runner.os == 'Linux'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (see docs/guides/android-release-signing.md)"
+            exit 1
+          fi
+          KEYDIR="$RUNNER_TEMP/keys"
+          trap 'rm -rf "$KEYDIR"' EXIT
+          umask 077
+          mkdir -p "$KEYDIR"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYDIR/release.keystore"
+          AAB=artifacts/BudgetManager-android.aab
+          jarsigner -keystore "$KEYDIR/release.keystore" \
+                    -storepass:env ANDROID_KEYSTORE_PASSWORD \
+                    -keypass:env ANDROID_KEY_PASSWORD \
+                    -sigalg SHA256withRSA -digestalg SHA-256 \
+                    "$AAB" "$ANDROID_KEY_ALIAS"
+          # -strict exits 4 when the chain is not validated, which is expected for
+          # a self-signed upload key; any other non-zero code is a real failure.
+          # The pin check below establishes which key signed it.
+          rc=0
+          verify_out="$(jarsigner -verify -strict -verbose "$AAB" 2>&1)" || rc=$?
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 4 ]; then
+            echo "::error::jarsigner -verify -strict failed (exit $rc) for $AAB"; exit 1
+          fi
+          # A self-signed key always yields "jar verified, with signer errors."
+          # whose only reasons are an unvalidated chain and the self-signed
+          # cert. Any other error reason, or any unsigned entry, fails.
+          bad_errors="$(awk '/^Error:/{e=1;next} e&&/^$/{e=0} e&&NF' <<<"$verify_out" \
+            | grep -vE 'certificate chain is invalid|signer certificate is self-signed' || true)"
+          unsigned="$(grep -E '^[[:space:]]*[a-z]*[[:space:]]+[0-9]+ ' <<<"$verify_out" \
+            | grep -v 'META-INF/' | grep -vE '^sm' || true)"
+          if ! grep -q '^jar verified' <<<"$verify_out" \
+             || grep -qi 'unsigned entr' <<<"$verify_out" \
+             || [ -n "$bad_errors" ] || [ -n "$unsigned" ]; then
+            echo "::error::$AAB failed jarsigner verification"
+            printf '%s\n' "$verify_out" | grep -vE '^[[:space:]]*[a-z]*[[:space:]]+[0-9]+ ' | head -40
+            exit 1
+          fi
+          want="$(tr -d '[:space:]' < mobile/upload-cert.sha256 | tr '[:lower:]' '[:upper:]')"
+          [ "${#want}" -eq 95 ] || { echo "::error::Bad pin in mobile/upload-cert.sha256"; exit 1; }
+          # Exactly one signer: a template that pre-signed the AAB would leave two.
+          got="$(keytool -printcert -jarfile "$AAB" | sed -n 's/^[[:space:]]*SHA256: //p')"
+          if [ "$got" != "$want" ]; then
+            echo "::error::AAB is not signed with the pinned upload key. Expected $want, got ${got:-no signature}"
+            exit 1
+          fi
+          echo "AAB signed with the pinned upload key."
+      - name: Upload signed AAB
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-aab
+          path: artifacts/BudgetManager-android.aab
+          if-no-files-found: error
+          retention-days: 7
       - name: Build iOS (macOS)
         if: runner.os == 'macOS'
         working-directory: mobile
@@ -206,6 +291,7 @@ jobs:
           tag_name: ${{ needs.release.outputs.tag }}
           files: |
             artifacts/*.apk
+            artifacts/*.aab
             artifacts/BudgetManager-iOS-Xcode.zip
 
   notify:
