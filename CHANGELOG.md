@@ -76,7 +76,7 @@ the release-hygiene gate (ANU-682) blocks releases that omit a CHANGELOG entry.
 
 - Pytest test suite, Python CI workflow, and an expanded `README.md`.
 
-[Unreleased]: https://github.com/anubisland/Monthly-Budget-Manager/compare/v20260430-1040-44d6d77...HEAD
+[Unreleased]: https://github.com/anubisland/Monthly-Budget-Manager/compare/v2026.12.16...HEAD
 [20260430-1040-44d6d77]: https://github.com/anubisland/Monthly-Budget-Manager/releases/tag/v20260430-1040-44d6d77
 [20260430-1038-d96d2ba]: https://github.com/anubisland/Monthly-Budget-Manager/releases/tag/v20260430-1038-d96d2ba
 [20260430-1016-6bc5eba]: https://github.com/anubisland/Monthly-Budget-Manager/releases/tag/v20260430-1016-6bc5eba
