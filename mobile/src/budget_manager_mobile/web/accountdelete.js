@@ -19,19 +19,18 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
 import { doc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
-// Firebase refuses deleteUser for a sign-in older than about five minutes.
-// Asking for the password up front, rather than after the cloud copy is
-// already gone, keeps the two deletions from landing half-done.
-const RECENT_LOGIN_MS = 4 * 60 * 1000;
+// Firebase refuses deleteUser for a sign-in older than a few minutes, and its
+// exact window is its own business. So the password is always asked for and
+// checked before anything is deleted: a refusal then lands while nothing is
+// gone yet, instead of between the two deletions.
+// deleteDoc on the persistent cache waits forever offline rather than failing,
+// so it is bounded; an unanswered delete must read as "nothing was deleted".
+const SERVER_TIMEOUT_MS = 15000;
 
 let armed = false;
+let busy = false; // one deletion at a time, whatever gets tapped twice
 
 function el(id) { return document.getElementById(id); }
-
-function needsReauth(user) {
-  const last = Date.parse((user.metadata && user.metadata.lastSignInTime) || "");
-  return !last || Date.now() - last > RECENT_LOGIN_MS;
-}
 
 function showReauth(show) {
   const box = el("sync-reauth");
@@ -70,34 +69,66 @@ function label(key, fallback) {
   return fallback;
 }
 
+function withTimeout(promise) {
+  let timer;
+  const late = new Promise(function (_, reject) {
+    timer = setTimeout(function () { reject({ code: "unavailable" }); }, SERVER_TIMEOUT_MS);
+  });
+  return Promise.race([promise, late]).finally(function () { clearTimeout(timer); });
+}
+
+/** Said on the sign-in gate as well as the card: deleteUser signs out, and
+ *  the gate that follows covers Settings. */
+function announceDeleted(ctx) {
+  ctx.setStatus("sync_deleted", "account deleted — the budget on this device was kept");
+  // setGate clears gate-err when it shows the gate, which may happen after
+  // this line; it reads the note back from here.
+  window.__bmDeletedNote = label("sync_deleted", "account deleted — the budget on this device was kept");
+  const gateMsg = el("gate-err");
+  if (gateMsg) gateMsg.textContent = label("sync_deleted", "account deleted — the budget on this device was kept");
+}
+
 async function deleteEverything(ctx, user) {
   ctx.pause();
-  await deleteDoc(doc(ctx.db, "budgets", user.uid));
-  await deleteUser(user); // signs out; onAuthStateChanged ends the session
+  try {
+    await withTimeout(deleteDoc(doc(ctx.db, "budgets", user.uid)));
+    await withTimeout(deleteUser(user)); // signs out; onAuthStateChanged ends the session
+  } catch (e) {
+    // The account survived. Resuming re-pushes this device's copy, so the
+    // cloud is not left empty under an account the user still has.
+    ctx.resume();
+    throw e;
+  }
   ctx.forget(user.uid);
   showReauth(false);
-  ctx.setStatus("sync_deleted", "account deleted — the budget on this device was kept");
+  announceDeleted(ctx);
 }
 
 function reportFailure(ctx, e) {
   const code = e && e.code;
-  if (code === "auth/requires-recent-login") { showReauth(true); return; }
   console.error("account delete failed:", code || e);
-  ctx.showError(ctx.friendly(code));
-  ctx.resume();
+  const why = code === "unavailable" || code === "auth/network-request-failed"
+    ? label("sync_delete_offline", "no connection — nothing was deleted")
+    : ctx.friendly(code);
+  ctx.showError(why + " · " + label("sync_delete_kept", "your account was not deleted"));
 }
 
 async function run(ctx, password) {
   const user = ctx.auth.currentUser;
-  if (!user) return;
-  if (password == null && needsReauth(user)) { showReauth(true); return; }
+  ctx.showError("");
+  if (!user) { ctx.showError(label("sync_delete_signin", "sign in first, then delete the account")); return; }
+  if (!navigator.onLine) { ctx.showError(label("sync_delete_offline", "no connection — nothing was deleted")); return; }
+  if (busy) return;
+  busy = true;
+  ctx.setStatus("sync_deleting", "deleting account…");
   try {
-    if (password != null) {
-      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
-    }
+    await withTimeout(reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password)));
     await deleteEverything(ctx, user);
   } catch (e) {
     reportFailure(ctx, e);
+    ctx.setStatus("sync_synced", "synced");
+  } finally {
+    busy = false;
   }
 }
 
@@ -109,7 +140,7 @@ export function wireAccountDelete(ctx) {
   btn.addEventListener("click", function () {
     if (!armed) { arm(btn, ctx.setStatus); return; }
     disarm();
-    run(ctx, null);
+    showReauth(true);
   });
   const go = el("sync-reauth-go");
   if (go) go.addEventListener("click", function () {

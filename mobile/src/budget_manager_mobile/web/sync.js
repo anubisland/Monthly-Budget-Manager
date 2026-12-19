@@ -420,7 +420,8 @@ function setGate(signedIn) {
   // out, or after a failed try) never greets the person with a stale error or a
   // password still sitting in the field — the latter matters on a shared device.
   const err = document.getElementById("gate-err");
-  if (err) err.textContent = "";
+  if (err) err.textContent = window.__bmDeletedNote || "";
+  window.__bmDeletedNote = "";
   const pass = document.getElementById("gate-pass");
   if (pass) pass.value = "";
   gate.classList.add("show");

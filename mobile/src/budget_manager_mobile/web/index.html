@@ -620,7 +620,7 @@ nav{display:flex;background:var(--nav);border-top:1px solid var(--nav-border);pa
         <button class="setting-btn danger" id="sync-delete" style="display:none;margin-top:6px;color:var(--exp)">Delete account</button>
         <div class="hint" id="sync-delete-hint">Deletes the account and its cloud copy. The budget on this device stays.</div>
         <div id="sync-reauth" style="display:none;margin-top:8px">
-          <div class="hint" id="sync-reauth-q">Enter your password to confirm.</div>
+          <div class="hint" id="sync-reauth-q">Enter your password to delete the account.</div>
           <input class="form-input" id="sync-reauth-pass" type="password" autocomplete="current-password"
             style="padding:10px 12px;font-size:14px;margin:6px 0;width:100%">
           <button class="setting-btn" id="sync-reauth-go" style="background:var(--exp);color:#fff;border:none">Delete account</button>
@@ -1094,8 +1094,11 @@ const TRANS = {
     sync_delete_hint: 'Deletes the account and its cloud copy. The budget on this device stays.',
     sync_delete_warn: 'This deletes your account and its cloud copy. The budget on this device stays.',
     sync_deleted: 'account deleted — the budget on this device was kept',
-    sync_reauth_q: 'Enter your password to confirm.', sync_cancel: 'Cancel',
-    privacy: 'Privacy policy',
+    sync_reauth_q: 'Enter your password to delete the account.', sync_cancel: 'Cancel',
+    privacy: 'Privacy policy', sync_deleting: 'deleting account…',
+    sync_delete_offline: 'no connection — nothing was deleted',
+    sync_delete_kept: 'your account was not deleted',
+    sync_delete_signin: 'sign in first, then delete the account',
     sync_nudge_go: 'Set it up', sync_nudge_hide: 'Not now',
     gate_welcome: 'Budget Manager',
     gate_sub: 'Sign in to keep your budget in sync across your devices.',
@@ -1208,7 +1211,10 @@ const TRANS = {
     sync_delete_warn: 'كده هتحذف حسابك ونسخته على السحابة. الميزانية اللي على الجهاز ده بتفضل.',
     sync_deleted: 'الحساب اتحذف — الميزانية اللي على الجهاز ده اتحفظت',
     sync_reauth_q: 'اكتب كلمة المرور للتأكيد.', sync_cancel: 'إلغاء',
-    privacy: 'سياسة الخصوصية',
+    privacy: 'سياسة الخصوصية', sync_deleting: 'بيحذف الحساب…',
+    sync_delete_offline: 'مفيش اتصال — ما اتحذفش أي شيء',
+    sync_delete_kept: 'حسابك ما اتحذفش',
+    sync_delete_signin: 'سجّل الدخول الأول، وبعدين احذف الحساب',
     sync_nudge_go: 'فعّلها', sync_nudge_hide: 'مش دلوقتي',
     gate_welcome: 'إدارة الميزانية',
     gate_sub: 'ادخل بحسابك عشان ميزانيتك تفضل محفوظة ومتزامنة على كل أجهزتك.',
