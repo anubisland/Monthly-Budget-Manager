@@ -13,7 +13,7 @@ SRC=mobile/src/budget_manager_mobile/web
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 
-for f in index.html apishim.js statement.js synclogic.js sync.js icon.png; do
+for f in index.html apishim.js statement.js synclogic.js sync.js accountdelete.js privacy.html icon.png; do
   cp "$SRC/$f" "$OUT/"
 done
 
