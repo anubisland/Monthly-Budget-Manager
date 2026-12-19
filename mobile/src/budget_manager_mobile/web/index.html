@@ -614,11 +614,24 @@ nav{display:flex;background:var(--nav);border-top:1px solid var(--nav-border);pa
           <button class="setting-btn" id="sync-keep-cloud" style="margin-top:6px;background:var(--pri);color:#fff;border:none">Use the cloud copy</button>
           <button class="setting-btn" id="sync-keep-device" style="margin-top:6px">Keep this device's copy</button>
         </div>
+        <!-- Account deletion (accountdelete.js). Two taps, like Reset All; the
+             password step appears only when Firebase wants a fresh sign-in.
+             Reached directly at #delete-account for the store's web path. -->
+        <button class="setting-btn danger" id="sync-delete" style="display:none;margin-top:6px;color:var(--exp)">Delete account</button>
+        <div class="hint" id="sync-delete-hint">Deletes the account and its cloud copy. The budget on this device stays.</div>
+        <div id="sync-reauth" style="display:none;margin-top:8px">
+          <div class="hint" id="sync-reauth-q">Enter your password to confirm.</div>
+          <input class="form-input" id="sync-reauth-pass" type="password" autocomplete="current-password"
+            style="padding:10px 12px;font-size:14px;margin:6px 0;width:100%">
+          <button class="setting-btn" id="sync-reauth-go" style="background:var(--exp);color:#fff;border:none">Delete account</button>
+          <button class="setting-btn" id="sync-reauth-cancel" style="margin-top:6px">Cancel</button>
+        </div>
         <div class="hint" id="sync-err" style="color:var(--exp)"></div>
       </div>
       <div class="setting-group">
         <h3 id="st-about"></h3>
         <div class="card" id="about-text" style="font-size:12px;color:var(--ts);text-align:center;padding:12px"></div>
+        <a class="hint" id="privacy-link" href="privacy.html" style="display:block;text-align:center;margin-top:6px;color:var(--pri)">Privacy policy</a>
       </div>
     </section>
   </main>
@@ -1077,6 +1090,12 @@ const TRANS = {
     sync_checking: 'checking',
     sync_loop_stopped: 'sync kept restarting itself and was stopped — your data on this device is untouched',
     sync_nudge: 'Turn on sync so a lost phone does not take your budget with it',
+    sync_delete: 'Delete account', sync_delete_confirm: 'Tap again to delete your account',
+    sync_delete_hint: 'Deletes the account and its cloud copy. The budget on this device stays.',
+    sync_delete_warn: 'This deletes your account and its cloud copy. The budget on this device stays.',
+    sync_deleted: 'account deleted — the budget on this device was kept',
+    sync_reauth_q: 'Enter your password to confirm.', sync_cancel: 'Cancel',
+    privacy: 'Privacy policy',
     sync_nudge_go: 'Set it up', sync_nudge_hide: 'Not now',
     gate_welcome: 'Budget Manager',
     gate_sub: 'Sign in to keep your budget in sync across your devices.',
@@ -1184,6 +1203,12 @@ const TRANS = {
     sync_checking: 'بيشوف…',
     sync_loop_stopped: 'المزامنة فضلت تعيد نفسها فوقفناها — بياناتك على الجهاز ما اتغيّرتش',
     sync_nudge: 'فعّل المزامنة عشان موبايل لو ضاع ما يودّي ميزانيتك معاه',
+    sync_delete: 'حذف الحساب', sync_delete_confirm: 'اضغط تاني لحذف حسابك',
+    sync_delete_hint: 'بيحذف الحساب ونسخته على السحابة. الميزانية اللي على الجهاز ده بتفضل.',
+    sync_delete_warn: 'كده هتحذف حسابك ونسخته على السحابة. الميزانية اللي على الجهاز ده بتفضل.',
+    sync_deleted: 'الحساب اتحذف — الميزانية اللي على الجهاز ده اتحفظت',
+    sync_reauth_q: 'اكتب كلمة المرور للتأكيد.', sync_cancel: 'إلغاء',
+    privacy: 'سياسة الخصوصية',
     sync_nudge_go: 'فعّلها', sync_nudge_hide: 'مش دلوقتي',
     gate_welcome: 'إدارة الميزانية',
     gate_sub: 'ادخل بحسابك عشان ميزانيتك تفضل محفوظة ومتزامنة على كل أجهزتك.',
@@ -1289,7 +1314,9 @@ function applyI18n() {
   let syncPairs = {
     'sync-signin': 'sync_sign_in', 'sync-toggle': 'sync_create', 'sync-signout': 'sync_sign_out',
     'sync-conflict-q': 'sync_conflict_q', 'sync-keep-cloud': 'sync_use_cloud',
-    'sync-keep-device': 'sync_keep_device',
+    'sync-keep-device': 'sync_keep_device', 'sync-delete': 'sync_delete',
+    'sync-delete-hint': 'sync_delete_hint', 'sync-reauth-q': 'sync_reauth_q',
+    'sync-reauth-go': 'sync_delete', 'sync-reauth-cancel': 'sync_cancel', 'privacy-link': 'privacy',
   };
   for (let [id, key] of Object.entries(syncPairs)) {
     let el = document.getElementById(id);
@@ -1760,6 +1787,13 @@ function hideSyncNudge() {
   let el = document.getElementById('sync-nudge');
   if (el) el.classList.remove('show');
 }
+
+// budget.elwazir.org/#delete-account is the web account-deletion path named
+// in the privacy policy and the store listing: it opens the sync card, where
+// a signed-in person finds "Delete account".
+window.addEventListener('load', function () {
+  if (location.hash === '#delete-account') goToSyncSettings();
+});
 
 function goToSyncSettings() {
   showPage('settings');

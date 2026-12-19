@@ -23,6 +23,8 @@ import {
   doc, getDoc, setDoc, onSnapshot, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
+import { wireAccountDelete } from "./accountdelete.js";
+
 const LOGIC = window.__bmSyncLogic; // hashOf, decide, friendlyAuthError
 
 const FIREBASE_CONFIG = {
@@ -328,6 +330,35 @@ function endSession() {
   setStatus("sync_off", "not signed in");
 }
 
+/** Drop every localStorage key this device kept for one account: the agreed
+ *  hash and the reload counter. Used after that account is deleted, or before
+ *  a resumed session so the next push is not skipped as "already said". */
+function forgetAccount(id) {
+  const prefixes = ["bm.sync." + id + ".", "bm.sync.reloads." + id];
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && prefixes.some((p) => k.startsWith(p))) localStorage.removeItem(k);
+    }
+  } catch (e) { /* private mode: nothing was kept */ }
+}
+
+function wireDelete() {
+  const err = document.getElementById("sync-err");
+  wireAccountDelete({
+    auth, db, setStatus, friendly: LOGIC.friendlyAuthError,
+    // Stop pushing before the cloud copy goes, or a debounced push could
+    // write it straight back.
+    pause: function () { if (pushTimer) clearTimeout(pushTimer); endSession(); },
+    resume: function () {
+      const user = auth.currentUser;
+      if (user) { forgetAccount(user.uid); startSession(user); }
+    },
+    forget: forgetAccount,
+    showError: function (msg) { if (err) err.textContent = msg; },
+  });
+}
+
 function wireUi() {
   // The two conflict answers. Each clears the park first, so a double tap
   // cannot fire both branches. Wired before the form's early return: a page
@@ -428,10 +459,13 @@ onAuthStateChanged(auth, function (user) {
   const out = document.getElementById("sync-signout");
   if (form) form.style.display = user ? "none" : "";
   if (out) out.style.display = user ? "" : "none";
+  const del = document.getElementById("sync-delete");
+  if (del) del.style.display = user ? "" : "none";
   setGate(!!user);
   if (user) startSession(user); else endSession();
 });
 
 wireUi();
 wireGate();
+wireDelete();
 setStatus("sync_checking", "checking");
