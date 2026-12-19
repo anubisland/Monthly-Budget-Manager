@@ -17,7 +17,7 @@
 import {
   deleteUser, reauthenticateWithCredential, EmailAuthProvider
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
-import { doc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
+import { doc, deleteDoc, getDocFromServer } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
 // Firebase refuses deleteUser for a sign-in older than a few minutes, and its
 // exact window is its own business. So the password is always asked for and
@@ -88,26 +88,68 @@ function announceDeleted(ctx) {
   if (gateMsg) gateMsg.textContent = label("sync_deleted", "account deleted — the budget on this device was kept");
 }
 
+const isTimeout = (e) => !!e && (e.code === "unavailable" || e.code === "auth/network-request-failed");
+
+/** After a timeout the outcome is unknown: the persistent cache may still send
+ *  the queued delete later. Ask the server what actually happened.
+ *  Returns "deleted", "partial" (cloud copy gone, account kept) or "unknown". */
+async function verify(ctx, user) {
+  try {
+    await withTimeout(user.reload());
+  } catch (e) {
+    if (e && (e.code === "auth/user-not-found" || e.code === "auth/user-token-expired")) return "deleted";
+    return "unknown";
+  }
+  try {
+    const snap = await withTimeout(getDocFromServer(doc(ctx.db, "budgets", user.uid)));
+    // Still there: the delete may yet arrive from the queue, so it is unknown.
+    return snap.exists() ? "unknown" : "partial";
+  } catch (e) {
+    return "unknown";
+  }
+}
+
 async function deleteEverything(ctx, user) {
   ctx.pause();
   try {
     await withTimeout(deleteDoc(doc(ctx.db, "budgets", user.uid)));
+  } catch (e) {
+    // The server refused the delete outright: nothing is queued, so the
+    // session can safely carry on. A timeout is not a refusal.
+    if (!isTimeout(e)) { ctx.resume(); throw e; }
+    return settle(ctx, user, await verify(ctx, user));
+  }
+  // From here a delete of budgets/{uid} has been issued, so sync is never
+  // resumed for this uid in this page: a resume would push the copy back.
+  try {
     await withTimeout(deleteUser(user)); // signs out; onAuthStateChanged ends the session
   } catch (e) {
-    // The account survived. Resuming re-pushes this device's copy, so the
-    // cloud is not left empty under an account the user still has.
-    ctx.resume();
-    throw e;
+    return settle(ctx, user, isTimeout(e) ? await verify(ctx, user) : "partial");
   }
-  ctx.forget(user.uid);
-  showReauth(false);
-  announceDeleted(ctx);
+  return settle(ctx, user, "deleted");
+}
+
+/** Report an outcome. Only "deleted" ends things; the other two leave sync
+ *  paused and ask for another try, which is safe because both deletes are
+ *  idempotent. */
+function settle(ctx, user, outcome) {
+  if (outcome === "deleted") {
+    ctx.forget(user.uid);
+    showReauth(false);
+    announceDeleted(ctx);
+    return;
+  }
+  const msg = outcome === "partial"
+    ? label("sync_delete_partial", "the cloud copy was deleted but the account was not — try again")
+    : label("sync_delete_unknown", "not sure whether the account was deleted — check your connection and try again");
+  ctx.setStatus(outcome === "partial" ? "sync_delete_partial" : "sync_delete_unknown", msg);
+  ctx.showError(msg);
 }
 
 function reportFailure(ctx, e) {
   const code = e && e.code;
   console.error("account delete failed:", code || e);
-  const why = code === "unavailable" || code === "auth/network-request-failed"
+  const why = isTimeout(e)
     ? label("sync_delete_offline", "no connection — nothing was deleted")
     : ctx.friendly(code);
   ctx.showError(why + " · " + label("sync_delete_kept", "your account was not deleted"));
@@ -121,14 +163,21 @@ async function run(ctx, password) {
   if (busy) return;
   busy = true;
   ctx.setStatus("sync_deleting", "deleting account…");
+  let reauthed = false;
   try {
     await withTimeout(reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password)));
+    reauthed = true;
     await deleteEverything(ctx, user);
   } catch (e) {
+    // Only failures before any deletion reach here (reauth, or a refused
+    // deleteDoc after which the session was resumed), so "not deleted" is true.
     reportFailure(ctx, e);
-    ctx.setStatus("sync_synced", "synced");
+    if (!reauthed) ctx.setStatus("sync_synced", "synced");
   } finally {
     busy = false;
+    password = null;
+    const pass = el("sync-reauth-pass");
+    if (pass) pass.value = "";
   }
 }
 
