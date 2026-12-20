@@ -10,6 +10,8 @@ Add a new dated section under `[Unreleased]` whenever user-visible code changes;
 the release-hygiene gate (ANU-682) blocks releases that omit a CHANGELOG entry.
 
 ## [Unreleased]
+## [v2026.12.20] - 2026-12-20
+
 ## [v2026.12.19] - 2026-12-19
 
 ## [v2026.12.18] - 2026-12-18
